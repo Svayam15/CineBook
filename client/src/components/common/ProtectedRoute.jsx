@@ -1,7 +1,7 @@
 import { Navigate } from "react-router-dom";
 import useAuthStore from "../../store/authStore";
 
-const ProtectedRoute = ({ children, adminOnly = false, staffOrAdmin = false }) => {
+const ProtectedRoute = ({ children, adminOnly = false, staffOrAdmin = false, staffOnly = false }) => {
   const { isAuthenticated, user, authChecked } = useAuthStore();
 
   if (!authChecked) return null;
@@ -19,6 +19,13 @@ const ProtectedRoute = ({ children, adminOnly = false, staffOrAdmin = false }) =
 
   // ✅ Staff or Admin routes
   if (staffOrAdmin && user?.role !== "ADMIN" && user?.role !== "STAFF") {
+    return <Navigate to="/" replace />;
+  }
+
+   // ✅ Staff only routes
+  if (staffOnly && user?.role !== "STAFF") {
+    // If admin tries to access a staff-only page — send them to their dashboard
+    if (user?.role === "ADMIN") return <Navigate to="/admin" replace />;
     return <Navigate to="/" replace />;
   }
 

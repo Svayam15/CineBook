@@ -86,7 +86,7 @@ function App() {
       {import.meta.env.VITE_ADMIN_SETUP_ENABLED === "true" && (
         <Route path="/admin-setup" element={<AdminSignup />} />
       )}
-      <Route path="/profile" element={<Profile />} />
+      <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
       <Route path="/terms" element={<Terms />} />
       <Route path="/privacy" element={<Privacy />} />
 
