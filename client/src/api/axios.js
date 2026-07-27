@@ -1,5 +1,5 @@
 import axios from "axios";
-import useAuthStore from "../store/authStore"; // ✅ static import
+import useAuthStore from "../store/authStore";
 
 /// <reference types="vite/client" />
 
@@ -30,7 +30,7 @@ api.interceptors.response.use(
     );
 
     if (error.response?.status === 401 && !isPublicRoute) {
-      useAuthStore.getState().clearAuth(); // ✅ no await import needed
+      useAuthStore.getState().clearAuth();
     }
 
     const data = error.response?.data;

@@ -159,7 +159,7 @@ const Navbar = ({ onSearchChange, searchValue }) => {
         </div>
       </header>
 
-      {/* ✅ Drawer with smooth slide-in animation */}
+      {/* Drawer with smooth slide-in animation */}
       <div className={`fixed inset-0 z-40 pointer-events-none`}>
         {/* Backdrop */}
         <div
