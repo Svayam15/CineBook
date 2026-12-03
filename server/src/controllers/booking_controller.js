@@ -117,7 +117,7 @@ export const getBookingStatus = asyncHandler(async (req, res) => {
     try {
       const job = await bookingQueue.getJob(jobId);
 
-      if (!job || job.data?.userId !== req.user.userId) { {
+      if (!job || job.data?.userId !== req.user.userId) {
         closed = true;
         clearInterval(interval);
         clearTimeout(hardTimeout);
