@@ -8,6 +8,7 @@ import jsPDF from "jspdf";
 import Spinner from "../../components/common/Spinner";
 import { QRCodeSVG } from "qrcode.react";
 import html2canvas from "html2canvas";
+import useTicketCode from "../../hooks/useTicketCode";
 
 // ─── Generate professional ticket HTML ───────────────────────────────────────
 const generateTicketHTML = ({ booking, show, qrSvgString, forPDF = false }) => {
@@ -226,7 +227,7 @@ const generateTicketHTML = ({ booking, show, qrSvgString, forPDF = false }) => {
 const QRModal = ({ booking, show, onClose }) => {
   const ticketRef = useRef(null);
   const qrRef = useRef(null);
-  const qrValue = `CINEBOOK-${booking.id}-${booking.showId}`;
+  const qrValue = useTicketCode(booking.id) || "loading";
 
 // ✅ Convert QR SVG → PNG dataURL via canvas
 const getQRPngDataUrl = () => {

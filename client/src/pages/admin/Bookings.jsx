@@ -10,6 +10,7 @@ import {
 import { QRCodeSVG } from "qrcode.react";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
+import useTicketCode from "../../hooks/useTicketCode";
 
 const statusColors = {
   PAID:      "bg-green-100 text-green-700 border border-green-200",
@@ -52,7 +53,7 @@ const formatISTShort = (dateStr) => {
 const TicketModal = ({ booking, onClose }) => {
   const ticketRef = useRef();
   const qrRef = useRef();
-  const qrValue = `CINEBOOK-${booking.id}-${booking.show?.id ?? ""}`;
+  const qrValue = useTicketCode(booking.id) || "loading";
 
   const handlePrint = () => {
     const qrSvg = qrRef.current?.querySelector("svg")?.outerHTML || "";

@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import Navbar from "../../components/common/Navbar";
 import { CheckCircle } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
+import useTicketCode from "../../hooks/useTicketCode";
 
 const BookingConfirm = () => {
   const location = useLocation();
@@ -13,7 +14,7 @@ const BookingConfirm = () => {
     if (!bookingId) navigate("/");
   }, [bookingId, navigate]);
 
-  const qrValue = `CINEBOOK-${bookingId}-${show?.id ?? ""}`;
+    const qrValue = useTicketCode(bookingId) || "loading";
 
   return (
     <div className="min-h-screen bg-gray-50 pb-20 md:pb-0">

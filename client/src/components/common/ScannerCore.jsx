@@ -317,6 +317,7 @@ const ScannerCore = ({ isAdmin = false }) => {
   const [result, setResult] = useState(null);
   const [confirming, setConfirming] = useState(false);
   const [currentBookingId, setCurrentBookingId] = useState(null);
+  const [currentSig, setCurrentSig] = useState("");
   const [cameraError, setCameraError] = useState(null);
 
   const startCamera = async () => {
@@ -380,9 +381,14 @@ const ScannerCore = ({ isAdmin = false }) => {
       setResult({ valid: false, reason: "INVALID_FORMAT", message: "Invalid booking ID in QR code." });
       return;
     }
+    const sig = parts[3] || "";
     setCurrentBookingId(bookingId);
+    setCurrentSig(sig);
     try {
-      const res = await fetch(`${API_URL}/bookings/scan/${bookingId}`, { credentials: "include" });
+      const res = await fetch(
+        `${API_URL}/bookings/scan/${bookingId}?sig=${encodeURIComponent(sig)}`,
+        { credentials: "include" }
+      );
       const data = await res.json();
       setResult(data);
     } catch {
@@ -394,7 +400,7 @@ const ScannerCore = ({ isAdmin = false }) => {
     if (!currentBookingId) return;
     setConfirming(true);
     try {
-      const res = await fetch(`${API_URL}/bookings/scan/${currentBookingId}/confirm`, {
+      const res = await fetch(`${API_URL}/bookings/scan/${currentBookingId}/confirm?sig=${encodeURIComponent(currentSig)}`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -417,6 +423,7 @@ const ScannerCore = ({ isAdmin = false }) => {
   const handleReset = () => {
     setResult(null);
     setCurrentBookingId(null);
+    setCurrentSig("");
     scannedRef.current = false;
     stopCamera();
   };

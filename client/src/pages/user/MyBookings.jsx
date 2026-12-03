@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 import { Ticket, Clock, MapPin, Calendar, X, QrCode, CreditCard, CheckCircle2 } from "lucide-react";
 import { formatDate } from "@/utils/formatDate.js";
 import { QRCodeSVG } from "qrcode.react";
+import useTicketCode from "../../hooks/useTicketCode";
 
 const statusColors = {
   PAID:      "bg-green-100 text-green-700 border-green-200",
@@ -142,7 +143,7 @@ const CancelModal = ({ booking, onClose, onConfirm, cancelling }) => {
 
 // ─── Ticket Modal ─────────────────────────────────────────────────────────────
 const TicketModal = ({ booking, onClose }) => {
-  const qrValue = `CINEBOOK-${booking.id}-${booking.show?.id ?? ""}`;
+  const qrValue = useTicketCode(booking.id) || "loading";
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm px-4">
