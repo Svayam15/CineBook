@@ -1,6 +1,7 @@
 import prisma from "../utils/prisma.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import logger from "../config/logger.js";
+import { verifyTicketSignature } from "../utils/ticketSignature.js";
 
 const formatIST = (dateStr) => {
   if (!dateStr) return null;
@@ -29,6 +30,14 @@ const getScanValidity = (show) => {
 // 📷 GET BOOKING DETAILS ON SCAN (STAFF + ADMIN)
 export const scanTicket = asyncHandler(async (req, res) => {
   const { bookingId } = req.params;
+
+  if (!verifyTicketSignature(parseInt(bookingId), req.query.sig)) {
+    return res.status(400).json({
+      valid: false,
+      reason: "INVALID_SIGNATURE",
+      message: "Invalid or forged ticket QR code",
+    });
+  }
 
   const booking = await prisma.booking.findUnique({
     where: { id: parseInt(bookingId) },
@@ -172,6 +181,10 @@ export const scanTicket = asyncHandler(async (req, res) => {
 export const confirmTicket = asyncHandler(async (req, res) => {
   const { bookingId } = req.params;
 
+  if (!verifyTicketSignature(parseInt(bookingId), req.query.sig)) {
+    return res.status(400).json({ message: "Invalid or forged ticket QR code" });
+  }
+  
   const booking = await prisma.booking.findUnique({
     where: { id: parseInt(bookingId) },
     include: {
