@@ -314,23 +314,36 @@ export const cancelBooking = asyncHandler(async (req, res) => {
     refundAmount = 0;
     message = "Booking cancelled. No refund (under 4 hours to show). Seats released.";
   }
-
+  
   const bookedSeatIds = booking.seats.map((bs) => bs.showSeatId);
 
-  await prisma.$transaction([
-    prisma.showSeat.updateMany({
-      where: { id: { in: bookedSeatIds } },
-      data: { status: "AVAILABLE", lockedAt: null, pendingBookingId: null },
-    }),
-    prisma.booking.update({
-      where: { id: bookingId },
+  // Only ONE request can flip PAID -> CANCELLED. Others are stopped here,
+  // before any refund is issued.
+  const claimed = await prisma.$transaction(async (tx) => {
+    const result = await tx.booking.updateMany({
+      where: { id: bookingId, status: "PAID", isUsed: false },
       data: {
         status: "CANCELLED",
         cancelledAt: new Date(),
         refundAmount,
       },
-    }),
-  ]);
+    });
+
+    if (result.count !== 1) return false;
+
+    await tx.showSeat.updateMany({
+      where: { id: { in: bookedSeatIds } },
+      data: { status: "AVAILABLE", lockedAt: null, pendingBookingId: null },
+    });
+
+    return true;
+  });
+
+  if (!claimed) {
+    const error = new Error("This booking was just changed. Please refresh and check its status.");
+    error.statusCode = 409;
+    throw error;
+  }
 
   bookedSeatIds.forEach((seatId) => {
     broadcastToShow(booking.show.id, { seatId, status: "AVAILABLE" });
