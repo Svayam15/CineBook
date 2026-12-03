@@ -115,7 +115,7 @@ export const createAndSendOTP = async ({ email, type, userData = null }) => {
       type,
       expiresAt,
       resendCount,
-      userData: userData || undefined,
+      userData: userData || existing?.userData || undefined,
     },
   });
 
