@@ -38,22 +38,17 @@ export const processRefund = async ({ bookingId, refundAmount, paymentId }) => {
 };
 
 // 💰 PROCESS BULK REFUNDS (for show cancellation)
-export const processBulkRefunds = async (showId) => {
+export const processBulkRefunds = async (showId, bookings) => {
   try {
-    // Get all PAID CARD bookings for this show
-    const bookings = await prisma.booking.findMany({
-      where: {
-        showId,
-        status: "PAID",
-        paymentType: "CARD",
-        paymentId: { not: null },
-      },
-    });
+    // Only CARD bookings that were PAID before the show was cancelled
+    const toRefund = bookings.filter(
+      (b) => b.paymentType === "CARD" && b.paymentId
+    );
 
-    logger.info(`💳 Processing ${bookings.length} refunds for show ${showId}`);
+    logger.info(`💳 Processing ${toRefund.length} refunds for show ${showId}`);
 
     const results = await Promise.allSettled(
-      bookings.map((booking) =>
+      toRefund.map((booking) =>
         processRefund({
           bookingId: booking.id,
           refundAmount: booking.totalAmount,

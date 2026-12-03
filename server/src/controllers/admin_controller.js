@@ -286,7 +286,7 @@ export const adminCancelShow = asyncHandler(async (req, res) => {
     });
   });
 
-  await processBulkRefunds(parseInt(id));
+  await processBulkRefunds(parseInt(id), show.bookings);
 
   for (const booking of show.bookings) {
     sendShowCancelledEmail({
