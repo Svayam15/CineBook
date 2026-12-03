@@ -121,9 +121,6 @@ export const login = async (req, res) => {
 
     identifier = identifier.trim();
 
-    // Check if blocked (uses email or phone as key)
-    await checkLoginBlock(identifier);
-
     // Determine whether the identifier is an email or phone number
     const { type, normalized } = detectIdentifierType(identifier);
 
@@ -140,8 +137,11 @@ export const login = async (req, res) => {
       return res.status(401).json({ message: "Invalid credentials" });
     }
 
-    const isMatch = await bcrypt.compare(password, user.password);
+    // Check if blocked — always keyed by the real email, same as recordFailedAttempt
+    await checkLoginBlock(user.email);
 
+    const isMatch = await bcrypt.compare(password, user.password);
+    
     if (!isMatch) {
       await recordFailedAttempt(user.email);
       return res.status(401).json({ message: "Invalid credentials" });
