@@ -110,6 +110,19 @@ export const verifyPayment = async (req, res) => {
       return res.status(403).json({ message: "Forbidden" });
     }
 
+        // ✅ Payment must belong to THIS booking and cover its full amount
+    if (
+      paymentIntent.metadata?.bookingId !== String(bookingId) ||
+      paymentIntent.amount !== Math.round((booking.totalAmount || 0) * 100)
+    ) {
+      logger.warn(
+        `Payment mismatch: intent ${paymentIntentId} used for booking ${bookingId}`
+      );
+      return res
+        .status(400)
+        .json({ message: "Payment does not match this booking" });
+    }
+
     // ✅ Webhook already processed — return success gracefully
     if (booking.status === "PAID") {
       return res.json({
