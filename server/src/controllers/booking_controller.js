@@ -7,6 +7,7 @@ import logger from "../config/logger.js";
 import { processRefund } from "../services/refund_service.js";
 import { sendBookingCancelledEmail } from "../services/email_service.js";
 import { broadcastToShow } from "../utils/sseManager.js";
+import { signTicket } from "../utils/ticketSignature.js";
 
 // 🎟️ CREATE BOOKING
 export const createBooking = asyncHandler(async (req, res) => {
@@ -370,4 +371,27 @@ export const cancelBooking = asyncHandler(async (req, res) => {
   }).catch((err) => logger.error(`Cancel email error: ${err.message}`));
 
   return res.json({ success: true, message, refundAmount });
+});
+
+// 🎫 GET SIGNED TICKET CODE (owner or admin)
+export const getTicketCode = asyncHandler(async (req, res) => {
+  const bookingId = parseInt(req.params.id);
+
+  const booking = await prisma.booking.findUnique({
+    where: { id: bookingId },
+    select: { id: true, userId: true, showId: true },
+  });
+
+  const isOwner = booking && booking.userId === req.user.userId;
+  const isAdmin = req.user.role === "ADMIN";
+
+  if (!booking || (!isOwner && !isAdmin)) {
+    const error = new Error("Booking not found");
+    error.statusCode = 404;
+    throw error;
+  }
+
+  res.json({
+    code: `CINEBOOK-${booking.id}-${booking.showId}-${signTicket(booking.id)}`,
+  });
 });

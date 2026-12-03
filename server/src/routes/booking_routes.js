@@ -4,7 +4,8 @@ import {
   getBookingStatus,
   getMyBookings,
   cancelBooking,
-  getBookingStatusRest
+  getBookingStatusRest,
+  getTicketCode
 } from "../controllers/booking_controller.js";
 
 import {
@@ -23,6 +24,7 @@ router.get("/my-bookings", authMiddleware, getMyBookings);
 router.get("/status-rest/:jobId", authMiddleware, getBookingStatusRest);
 router.get("/status/:jobId", authMiddleware, getBookingStatus);
 router.delete("/:id", authMiddleware, cancelBooking);
+router.get("/:id/ticket-code", authMiddleware, getTicketCode);
 
 // ✅ Scan routes — Staff + Admin
 router.get("/scan/:bookingId", authMiddleware, requireStaffOrAdmin, scanTicket);
