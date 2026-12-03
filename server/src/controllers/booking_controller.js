@@ -11,7 +11,7 @@ import { broadcastToShow } from "../utils/sseManager.js";
 // 🎟️ CREATE BOOKING
 export const createBooking = asyncHandler(async (req, res) => {
   const userId = req.user.userId;
-  const { showId, seatIds, paymentType } = req.body;
+  const { showId, seatIds } = req.body;
 
   if (!showId || !seatIds || seatIds.length === 0) {
     const error = new Error("showId and seatIds are required");
@@ -59,7 +59,7 @@ export const createBooking = asyncHandler(async (req, res) => {
     userId,
     showId,
     seatIds,
-    paymentType: paymentType || "CARD",
+    paymentType: "CARD",
   });
 
   res.status(202).json({
