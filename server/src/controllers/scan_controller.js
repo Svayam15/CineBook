@@ -184,7 +184,7 @@ export const confirmTicket = asyncHandler(async (req, res) => {
   if (!verifyTicketSignature(parseInt(bookingId), req.query.sig)) {
     return res.status(400).json({ message: "Invalid or forged ticket QR code" });
   }
-  
+
   const booking = await prisma.booking.findUnique({
     where: { id: parseInt(bookingId) },
     include: {
