@@ -141,7 +141,7 @@ export const login = async (req, res) => {
     await checkLoginBlock(user.email);
 
     const isMatch = await bcrypt.compare(password, user.password);
-    
+
     if (!isMatch) {
       await recordFailedAttempt(user.email);
       return res.status(401).json({ message: "Invalid credentials" });
@@ -287,14 +287,20 @@ export const resendOTP = async (req, res) => {
       return res.status(400).json({ message: "Invalid OTP type" });
     }
 
-    if (type === "LOGIN") {
-      const user = await prisma.user.findUnique({ where: { email } });
-      if (!user) {
-        return res.status(404).json({ message: "User not found" });
-      }
+    const emailKey = String(email).toLowerCase();
+
+    // Only allow a resend if an OTP is already pending for this email + type.
+    // This proves the earlier step (password / signup form / forgot-password) happened.
+    const pending = await prisma.oTP.findFirst({
+      where: { email: emailKey, type, used: false },
+    });
+
+    if (!pending) {
+      // Same reply either way — don't reveal whether the email has an account
+      return res.json({ message: "OTP resent successfully." });
     }
 
-    await createAndSendOTP({ email, type });
+    await createAndSendOTP({ email: emailKey, type });
 
     return res.json({ message: "OTP resent successfully." });
   } catch (err) {
