@@ -75,8 +75,26 @@ export const handleWebhook = async (req, res) => {
               where: { id: bookingId },
               data: { status: "PAID", paymentId: paymentIntent.id },
             });
-          } else {
-            logger.error(`Webhook: Cannot confirm booking ${bookingId} — seats expired`);
+                    } else {
+            logger.error(`Webhook: Booking ${bookingId} seats expired — refunding payment`);
+            try {
+              const refund = await stripe.refunds.create(
+                { payment_intent: paymentIntent.id },
+                { idempotencyKey: `expired-refund-${paymentIntent.id}` }
+              );
+              await prisma.booking.update({
+                where: { id: bookingId },
+                data: {
+                  paymentId: paymentIntent.id,
+                  refundId: refund.id,
+                  refundAmount: booking.totalAmount,
+                },
+              });
+              logger.info(`Webhook: Auto-refunded ${refund.id} for expired booking ${bookingId}`);
+            } catch (refundErr) {
+              logger.error(`Webhook: AUTO-REFUND FAILED for booking ${bookingId}: ${refundErr.message}`);
+              return res.status(500).json({ message: "Refund failed" });
+            }
             break;
           }
 
