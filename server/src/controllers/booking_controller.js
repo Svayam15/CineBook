@@ -75,7 +75,7 @@ export const getBookingStatusRest = asyncHandler(async (req, res) => {
   const { jobId } = req.params;
   const job = await bookingQueue.getJob(jobId);
 
-  if (!job) {
+  if (!job || job.data?.userId !== req.user.userId) {
     return res.status(404).json({ status: "failed", reason: "Job not found" });
   }
 
@@ -117,7 +117,7 @@ export const getBookingStatus = asyncHandler(async (req, res) => {
     try {
       const job = await bookingQueue.getJob(jobId);
 
-      if (!job) {
+      if (!job || job.data?.userId !== req.user.userId) { {
         closed = true;
         clearInterval(interval);
         clearTimeout(hardTimeout);
