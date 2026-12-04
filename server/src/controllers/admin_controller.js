@@ -493,7 +493,12 @@ export const adminCancelMovie = asyncHandler(async (req, res) => {
 
     // ✅ Process all refunds in parallel
     await Promise.allSettled(
-      futureShowIds.map((showId) => processBulkRefunds(showId))
+      futureShowIds.map((showId) =>
+        processBulkRefunds(
+          showId,
+          affectedBookings.filter((b) => b.showId === showId)
+        )
+      )
     );
   }
 
