@@ -351,10 +351,11 @@ export const cancelBooking = asyncHandler(async (req, res) => {
 
   if (booking.paymentType === "CARD" && booking.paymentId && refundAmount > 0) {
     try {
-      await processRefund({
+            await processRefund({
         bookingId,
         refundAmount,
         paymentId: booking.paymentId,
+        idempotencyKey: `refund-booking-${bookingId}`,
       });
     } catch (err) {
       logger.error(`Stripe refund failed for booking ${bookingId}: ${err.message}`);

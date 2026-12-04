@@ -5,7 +5,7 @@ import logger from "../config/logger.js";
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
 // 💰 PROCESS STRIPE REFUND
-export const processRefund = async ({ bookingId, refundAmount, paymentId }) => {
+export const processRefund = async ({ bookingId, refundAmount, paymentId, idempotencyKey }) => {
   try {
     if (!paymentId) {
       logger.warn(`⚠️ No paymentId for booking ${bookingId} — skipping Stripe refund`);
@@ -14,10 +14,13 @@ export const processRefund = async ({ bookingId, refundAmount, paymentId }) => {
 
     const amountInPaise = Math.round(refundAmount * 100);
 
-    const refund = await stripe.refunds.create({
-      payment_intent: paymentId,
-      amount: amountInPaise,
-    });
+    const refund = await stripe.refunds.create(
+      {
+        payment_intent: paymentId,
+        amount: amountInPaise,
+      },
+      idempotencyKey ? { idempotencyKey } : undefined
+    );
 
     // Save refund details to booking
     await prisma.booking.update({
@@ -49,10 +52,11 @@ export const processBulkRefunds = async (showId, bookings) => {
 
     const results = await Promise.allSettled(
       toRefund.map((booking) =>
-        processRefund({
+                processRefund({
           bookingId: booking.id,
           refundAmount: booking.totalAmount,
           paymentId: booking.paymentId,
+          idempotencyKey: `refund-booking-${booking.id}`,
         })
       )
     );

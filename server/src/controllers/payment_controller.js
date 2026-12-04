@@ -298,7 +298,14 @@ export const cancelAndRefund = async (req, res) => {
     let refundFailed = false;
     if (booking.paymentType === "CARD" && booking.paymentId && refundAmount > 0) {
       try {
-        await processRefund({ bookingId, refundAmount, paymentId: booking.paymentId });
+                await processRefund({
+          bookingId,
+          refundAmount,
+          paymentId: booking.paymentId,
+          idempotencyKey: `refund-booking-${bookingId}-seats-${[...cancelledIds]
+            .sort((a, b) => a - b)
+            .join("-")}`,
+        });
       } catch (refundErr) {
         refundFailed = true;
         logger.error(
