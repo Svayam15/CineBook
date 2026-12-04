@@ -314,7 +314,7 @@ export const cancelBooking = asyncHandler(async (req, res) => {
     refundAmount = 0;
     message = "Booking cancelled. No refund (under 4 hours to show). Seats released.";
   }
-  
+
   const bookedSeatIds = booking.seats.map((bs) => bs.showSeatId);
 
   // Only ONE request can flip PAID -> CANCELLED. Others are stopped here,

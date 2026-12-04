@@ -200,6 +200,17 @@ export const cancelAndRefund = async (req, res) => {
       return res.status(400).json({ message: "Invalid or missing bookingId" });
     }
 
+    if (
+      seatIds !== undefined &&
+      (!Array.isArray(seatIds) ||
+        seatIds.length === 0 ||
+        !seatIds.every((id) => Number.isInteger(id) && id > 0))
+    ) {
+      return res
+        .status(400)
+        .json({ message: "seatIds must be a non-empty list of positive integers" });
+    }
+
     const cancelledByAdmin = req.user.role === "ADMIN";
 
     const booking = await prisma.booking.findUnique({
@@ -209,62 +220,116 @@ export const cancelAndRefund = async (req, res) => {
 
     if (!booking) return res.status(404).json({ message: "Booking not found" });
 
-    // ✅ FIX 1: ownership check
+    // ✅ ownership check
     if (!cancelledByAdmin && booking.userId !== req.user.userId) {
       return res.status(403).json({ message: "Forbidden" });
     }
 
-    if (booking.status !== "PAID") return res.status(400).json({ message: "Only paid bookings can be refunded" });
-
-    const seatsToCancel = seatIds || booking.seats.map((s) => s.showSeatId);
-    const cancelledSeatsData = booking.seats.filter((bs) => seatsToCancel.includes(bs.showSeatId));
-    const cancelledAmount = cancelledSeatsData.reduce((sum, bs) => sum + bs.seatPrice, 0);
-    const refundAmount = calculateRefund(cancelledAmount, booking.show.startTime, cancelledByAdmin);
-
-    if (booking.paymentType === "CARD" && booking.paymentId) {
-      await processRefund({ bookingId, refundAmount, paymentId: booking.paymentId });
+    if (booking.status !== "PAID") {
+      return res.status(400).json({ message: "Only paid bookings can be refunded" });
     }
 
+    // ✅ cannot cancel a ticket already used for entry
+    if (booking.isUsed) {
+      return res
+        .status(400)
+        .json({ message: "Cannot cancel a ticket that has already been used for entry" });
+    }
+
+    const seatsToCancel = seatIds || booking.seats.map((s) => s.showSeatId);
+    const cancelledSeatsData = booking.seats.filter((bs) =>
+      seatsToCancel.includes(bs.showSeatId)
+    );
+
+    if (
+      cancelledSeatsData.length === 0 ||
+      (seatIds && cancelledSeatsData.length !== new Set(seatIds).size)
+    ) {
+      return res.status(400).json({ message: "Some seats do not belong to this booking" });
+    }
+
+    const cancelledAmount = cancelledSeatsData.reduce((sum, bs) => sum + bs.seatPrice, 0);
+    const refundAmount = calculateRefund(
+      cancelledAmount,
+      booking.show.startTime,
+      cancelledByAdmin
+    );
+    const cancelledIds = cancelledSeatsData.map((bs) => bs.showSeatId);
+
+    const conflict = () => {
+      const e = new Error("This booking was just changed. Please refresh and try again.");
+      e.statusCode = 409;
+      return e;
+    };
+
+    // ✅ DATABASE FIRST. Only one request can win; the rest stop here,
+    // before any money moves.
     await prisma.$transaction(async (tx) => {
-      // ✅ FIX: use actual seat IDs not pendingBookingId (seats are BOOKED state)
+      // Gate: booking must still be PAID and unused (also locks the row)
+      const gate = await tx.booking.updateMany({
+        where: { id: bookingId, status: "PAID", isUsed: false },
+        data: { totalAmount: { decrement: cancelledAmount }, refundAmount },
+      });
+      if (gate.count !== 1) throw conflict();
+
+      // Claim the seats: if another request already removed them, stop
+      const removed = await tx.bookingSeat.deleteMany({
+        where: { bookingId, showSeatId: { in: cancelledIds } },
+      });
+      if (removed.count !== cancelledIds.length) throw conflict();
+
       await tx.showSeat.updateMany({
-        where: { id: { in: cancelledSeatsData.map((bs) => bs.showSeatId) } },
+        where: { id: { in: cancelledIds } },
         data: { status: "AVAILABLE", lockedAt: null, pendingBookingId: null },
       });
 
-      await tx.bookingSeat.deleteMany({
-        where: { bookingId, showSeatId: { in: cancelledSeatsData.map((bs) => bs.showSeatId) } },
-      });
-
-      const remainingSeats = booking.seats.length - cancelledSeatsData.length;
+      const remainingSeats = await tx.bookingSeat.count({ where: { bookingId } });
 
       await tx.booking.update({
         where: { id: bookingId },
         data: {
-          totalAmount: (booking.totalAmount || 0) - cancelledAmount,
           status: remainingSeats === 0 ? "CANCELLED" : "PAID",
           cancelledAt: remainingSeats === 0 ? new Date() : null,
-          refundAmount,
         },
       });
     });
 
+    // ✅ Stripe refund AFTER the database is safely updated
+    let refundFailed = false;
+    if (booking.paymentType === "CARD" && booking.paymentId && refundAmount > 0) {
+      try {
+        await processRefund({ bookingId, refundAmount, paymentId: booking.paymentId });
+      } catch (refundErr) {
+        refundFailed = true;
+        logger.error(
+          `Stripe refund FAILED for booking ${bookingId} (₹${refundAmount}): ${refundErr.message}`
+        );
+      }
+    }
+
     logger.info(`Booking ${bookingId} cancelled. Refund: ₹${refundAmount}`);
 
     // 🔴 Notify anyone viewing this show's seat map that these seats are free again
-    cancelledSeatsData.forEach((bs) => {
-      broadcastToShow(booking.show.id, { seatId: bs.showSeatId, status: "AVAILABLE" });
+    cancelledIds.forEach((seatId) => {
+      broadcastToShow(booking.show.id, { seatId, status: "AVAILABLE" });
     });
 
+    const baseMessage =
+      booking.paymentType === "CASH"
+        ? "Booking cancelled. Customer will collect cash refund manually."
+        : `Booking cancelled. Refund of ₹${refundAmount} processed.`;
+
     return res.json({
-      message:
-        booking.paymentType === "CASH"
-          ? "Booking cancelled. Customer will collect cash refund manually."
-          : `Booking cancelled. Refund of ₹${refundAmount} processed.`,
+      message: refundFailed
+        ? "Booking cancelled, but the card refund failed. Please contact support."
+        : baseMessage,
       refundAmount,
       paymentType: booking.paymentType,
     });
   } catch (err) {
+    if (err.statusCode) {
+      return res.status(err.statusCode).json({ message: err.message });
+    }
     logger.error(`Cancel refund error: ${err.message}`);
     return res.status(500).json({ message: "Failed to cancel booking" });
   }
