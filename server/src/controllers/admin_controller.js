@@ -8,7 +8,7 @@ import {
   sendBookingCancelledEmail,
 } from "../services/email_service.js";
 import logger from "../config/logger.js";
-import bcrypt from "bcryptjs";
+import bcrypt from "bcrypt";
 import { broadcastToShow } from "../utils/sseManager.js";
 import { validateSignup } from "../utils/validateAuth.js";
 

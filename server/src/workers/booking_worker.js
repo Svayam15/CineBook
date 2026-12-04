@@ -122,6 +122,5 @@ logger.info("🚀 Worker started...");
 
 process.on("SIGTERM", async () => {
   await worker.close();
-  await prisma.$disconnect();
   logger.info("👋 Worker shut down");
 });

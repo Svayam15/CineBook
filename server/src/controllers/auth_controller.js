@@ -17,7 +17,7 @@ const setAuthCookie = (res, token, stayLoggedIn = false) => {
     httpOnly: true,
     secure: isProduction,
     sameSite: isProduction ? "none" : "lax",
-    domain: isProduction ? ".svayam.dev" : undefined,
+    domain: isProduction ? COOKIE_DOMAIN : undefined,
     maxAge: stayLoggedIn
       ? 30 * 24 * 60 * 60 * 1000
       : 24 * 60 * 60 * 1000,
@@ -318,7 +318,7 @@ export const logout = (req, res) => {
     httpOnly: true,
     secure: isProduction,
     sameSite: isProduction ? "none" : "lax",
-    domain: isProduction ? ".svayam.dev" : undefined,
+    domain: isProduction ? COOKIE_DOMAIN : undefined,
   });
   res.json({ message: "Logged out successfully" });
 };
