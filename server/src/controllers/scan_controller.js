@@ -208,20 +208,33 @@ export const confirmTicket = asyncHandler(async (req, res) => {
     });
   }
 
-  const updated = await prisma.booking.update({
-    where: { id: parseInt(bookingId) },
-    data: {
-      isUsed: true,
-      usedAt: new Date(),
-    },
+    const validity = getScanValidity(booking.show);
+  if (!validity.valid) {
+    return res.status(400).json({
+      message:
+        validity.reason === "SHOW_ENDED"
+          ? "This show has already ended"
+          : `Entry opens at ${formatIST(validity.entryOpenTime)}`,
+    });
+  }
+
+  // Only ONE scan can flip isUsed false -> true
+  const usedAt = new Date();
+  const result = await prisma.booking.updateMany({
+    where: { id: parseInt(bookingId), status: "PAID", isUsed: false },
+    data: { isUsed: true, usedAt },
   });
+
+  if (result.count !== 1) {
+    return res.status(400).json({ message: "Ticket already marked as used" });
+  }
 
   logger.info(`Ticket confirmed: booking ${bookingId} by staff ${req.user.userId}`);
 
   return res.json({
     success: true,
     message: "Ticket verified and marked as used",
-    bookingId: updated.id,
-    usedAt: formatIST(updated.usedAt),
+    bookingId: booking.id,
+    usedAt: formatIST(usedAt),
   });
 });
