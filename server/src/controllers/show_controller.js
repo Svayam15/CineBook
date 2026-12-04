@@ -491,8 +491,6 @@ export const seatUpdatesSSE = async (req, res) => {
   res.setHeader("Cache-Control", "no-cache");
   res.setHeader("Connection", "keep-alive");
   res.setHeader("X-Accel-Buffering", "no");
-  res.setHeader("Access-Control-Allow-Origin", req.headers.origin || "https://svayam.dev");
-  res.setHeader("Access-Control-Allow-Credentials", "true");
   res.flushHeaders();
 
   res.write(`data: ${JSON.stringify({ type: "connected", showId })}\n\n`);

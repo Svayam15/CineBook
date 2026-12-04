@@ -10,6 +10,7 @@ import {
 import logger from "../config/logger.js";
 import bcrypt from "bcryptjs";
 import { broadcastToShow } from "../utils/sseManager.js";
+import { validateSignup } from "../utils/validateAuth.js";
 
 // 👥 GET ALL USERS (with pagination)
 export const getAllUsers = asyncHandler(async (req, res) => {
@@ -343,8 +344,18 @@ export const adminCancelBooking = asyncHandler(async (req, res) => {
     throw error;
   }
 
-  if (booking.status === "CANCELLED") {
-    const error = new Error("Booking already cancelled");
+  if (booking.status !== "PAID") {
+    const error = new Error(
+      booking.status === "CANCELLED"
+        ? "Booking already cancelled"
+        : "Only paid bookings can be cancelled here"
+    );
+    error.statusCode = 400;
+    throw error;
+  }
+
+  if (booking.isUsed) {
+    const error = new Error("Cannot cancel a ticket that has already been used for entry");
     error.statusCode = 400;
     throw error;
   }
@@ -366,11 +377,25 @@ export const adminCancelBooking = asyncHandler(async (req, res) => {
 
   const refundAmount = seatsToCancel.reduce((sum, bs) => sum + bs.seatPrice, 0);
 
-  if (booking.paymentType === "CARD" && booking.paymentId) {
-    await processRefund({ bookingId: booking.id, refundAmount, paymentId: booking.paymentId });
-  }
-
+  // ✅ DATABASE FIRST. Only one request can flip PAID -> CANCELLED;
+  // the rest stop here, before any money moves.
   await prisma.$transaction(async (tx) => {
+    const gate = await tx.booking.updateMany({
+      where: { id: booking.id, status: "PAID", isUsed: false },
+      data: {
+        status: "CANCELLED",
+        cancelledAt: new Date(),
+        refundAmount,
+        totalAmount: 0,
+      },
+    });
+
+    if (gate.count !== 1) {
+      const error = new Error("This booking was just changed. Please refresh and try again.");
+      error.statusCode = 409;
+      throw error;
+    }
+
     await tx.showSeat.updateMany({
       where: { id: { in: seatsToCancel.map((bs) => bs.showSeatId) } },
       data: { status: "AVAILABLE", lockedAt: null, pendingBookingId: null },
@@ -379,17 +404,25 @@ export const adminCancelBooking = asyncHandler(async (req, res) => {
     await tx.bookingSeat.deleteMany({
       where: { bookingId: booking.id },
     });
-
-    await tx.booking.update({
-      where: { id: booking.id },
-      data: {
-        status: "CANCELLED",
-        cancelledAt: new Date(),
-        refundAmount,
-        totalAmount: 0,
-      },
-    });
   });
+
+  // ✅ Stripe refund AFTER the database is safely updated
+  let refundFailed = false;
+  if (booking.paymentType === "CARD" && booking.paymentId && refundAmount > 0) {
+    try {
+      await processRefund({
+        bookingId: booking.id,
+        refundAmount,
+        paymentId: booking.paymentId,
+        idempotencyKey: `refund-booking-${booking.id}`,
+      });
+    } catch (refundErr) {
+      refundFailed = true;
+      logger.error(
+        `Stripe refund FAILED for booking ${booking.id} (₹${refundAmount}): ${refundErr.message}`
+      );
+    }
+  }
 
   sendBookingCancelledEmail({
     user: booking.user,
@@ -408,11 +441,14 @@ export const adminCancelBooking = asyncHandler(async (req, res) => {
   logger.info(`Admin cancelled booking ${bookingId}. Refund: ₹${refundAmount}`);
 
   return res.json({
-    message: booking.paymentType === "CASH"
+    message: refundFailed
+      ? "Booking cancelled, but the card refund failed. Refund it manually in Stripe."
+      : booking.paymentType === "CASH"
       ? `Booking cancelled. Customer collects ₹${refundAmount} cash refund.`
       : `Booking cancelled. ₹${refundAmount} refunded to customer.`,
     refundAmount,
     cancelledSeats: seatsToCancel.length,
+    refundFailed,
   });
 });
 
@@ -662,16 +698,16 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
 
 // 👷 CREATE STAFF ACCOUNT (ADMIN ONLY)
 export const createStaff = asyncHandler(async (req, res) => {
-  const { name, surname, phone, email, password } = req.body;
+  const name = req.body.name?.trim();
+  const surname = req.body.surname?.trim();
+  const phone = req.body.phone?.trim();
+  const email = req.body.email?.trim().toLowerCase();
+  const { password } = req.body;
 
-  if (!name || !surname || !phone || !email || !password) {
-    const error = new Error("All fields are required: name, surname, phone, email, password");
-    error.statusCode = 400;
-    throw error;
-  }
-
-  if (password.length < 6) {
-    const error = new Error("Password must be at least 6 characters");
+  // Same rules as normal signup
+  const errors = validateSignup({ name, surname, phone, email, password });
+  if (Object.keys(errors).length > 0) {
+    const error = new Error(Object.values(errors)[0]);
     error.statusCode = 400;
     throw error;
   }
