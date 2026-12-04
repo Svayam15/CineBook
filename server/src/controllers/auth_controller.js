@@ -9,6 +9,7 @@ import { OTP_TYPE } from "../utils/constants.js";
 import { timingSafeEqual } from "crypto";
 
 const JWT_SECRET = process.env.JWT_SECRET;
+const COOKIE_DOMAIN = process.env.COOKIE_DOMAIN || ".svayam.dev";
 
 // 🔥 SET COOKIE HELPER
 const setAuthCookie = (res, token, stayLoggedIn = false) => {

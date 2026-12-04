@@ -2,7 +2,6 @@ import jwt from "jsonwebtoken";
 import prisma from "../utils/prisma.js";
 
 const JWT_SECRET = process.env.JWT_SECRET;
-const COOKIE_DOMAIN = process.env.COOKIE_DOMAIN || ".svayam.dev";
 
 export const authMiddleware = async (req, res, next) => {
   try {
