@@ -65,6 +65,24 @@ export const deleteUser = asyncHandler(async (req, res) => {
     throw error;
   }
 
+  // Block deletion while the user still has upcoming pending/paid bookings.
+  // Deleting them would drop the bookings without a refund and leave seats stuck as BOOKED.
+  const upcomingBookings = await prisma.booking.count({
+    where: {
+      userId: user.id,
+      status: { in: ["PENDING", "PAID"] },
+      show: { startTime: { gt: new Date() } },
+    },
+  });
+
+  if (upcomingBookings > 0) {
+    const error = new Error(
+      `Cannot delete this user: they have ${upcomingBookings} upcoming booking(s). Cancel and refund them first.`
+    );
+    error.statusCode = 400;
+    throw error;
+  }
+
   await prisma.user.delete({ where: { id: parseInt(id) } });
   logger.info(`User deleted: ${user.email}`);
   res.json({ message: "User deleted successfully" });
