@@ -9,6 +9,7 @@ import Spinner from "../../components/common/Spinner";
 import { QRCodeSVG } from "qrcode.react";
 import html2canvas from "html2canvas";
 import useTicketCode from "../../hooks/useTicketCode";
+import { esc } from "../../utils/escapeHtml";
 
 // ─── Generate professional ticket HTML ───────────────────────────────────────
 const generateTicketHTML = ({ booking, show, qrSvgString, forPDF = false }) => {
@@ -140,11 +141,11 @@ const generateTicketHTML = ({ booking, show, qrSvgString, forPDF = false }) => {
       <div class="brand-icon">🎬</div>
       <div class="brand-name">Cine<span>Book</span></div>
     </div>
-    <div class="movie-title">${show?.movie?.title || "Movie"}</div>
+    <div class="movie-title">${esc(show?.movie?.title || "Movie")}</div>
     <div class="badges">
-      <span class="badge bp">${show?.showType || "2D"}</span>
-      ${show?.movie?.language ? `<span class="badge bo">${show.movie.language}</span>` : ""}
-      ${show?.movie?.rating ? `<span class="badge b${show.movie.rating}">${show.movie.rating}</span>` : ""}
+      <span class="badge bp">${esc(show?.showType || "2D")}</span>
+      ${show?.movie?.language ? `<span class="badge bo">${esc(show.movie.language)}</span>` : ""}
+      ${show?.movie?.rating ? `<span class="badge b${esc(show.movie.rating)}">${esc(show.movie.rating)}</span>` : ""}
     </div>
   </div>
 
@@ -160,15 +161,15 @@ const generateTicketHTML = ({ booking, show, qrSvgString, forPDF = false }) => {
     <div class="ig">
       <div class="ii" style="grid-column: 1 / -1;">
         <div class="il">Theatre</div>
-        <div class="iv">${show?.theatre?.name || "—"}</div>
+        <div class="iv">${esc(show?.theatre?.name || "—")}</div>
       </div>
       <div class="ii" style="grid-column: 1 / -1;">
         <div class="il">Location</div>
-        <div class="iv">${show?.theatre?.location || "—"}</div>
+        <div class="iv">${esc(show?.theatre?.location || "—")}</div>
       </div>
       <div class="ii">
         <div class="il">Show Time</div>
-        <div class="iv">${show?.startTime || "—"}</div>
+        <div class="iv">${esc(show?.startTime || "—")}</div>
       </div>
       <div class="ii">
         <div class="il">Booking ID</div>
@@ -176,7 +177,7 @@ const generateTicketHTML = ({ booking, show, qrSvgString, forPDF = false }) => {
       </div>
       <div class="ii">
         <div class="il">Payment</div>
-        <div class="iv">${booking.paymentType}</div>
+        <div class="iv">${esc(booking.paymentType)}</div>
       </div>
       <div class="ii">
         <div class="il">Total Seats</div>
@@ -188,8 +189,8 @@ const generateTicketHTML = ({ booking, show, qrSvgString, forPDF = false }) => {
 
     <div class="sl">Your Seats</div>
     <div class="sg">
-      ${regularSeats.map(s => `<div class="sc">${s.row}${s.number}</div>`).join("")}
-      ${goldenSeats.map(s => `<div class="sc scg">${s.row}${s.number} ✦</div>`).join("")}
+      ${regularSeats.map(s => `<div class="sc">${esc(s.row)}${esc(s.number)}</div>`).join("")}
+      ${goldenSeats.map(s => `<div class="sc scg">${esc(s.row)}${esc(s.number)} ✦</div>`).join("")}
     </div>
 
     <hr class="divider" />
@@ -197,7 +198,7 @@ const generateTicketHTML = ({ booking, show, qrSvgString, forPDF = false }) => {
     <div class="tr-row">
       <div>
         <div class="tl">Total Paid</div>
-        <div class="pt">${booking.paymentType} Payment</div>
+        <div class="pt">${esc(booking.paymentType)} Payment</div>
       </div>
       <div class="ta">₹${booking.totalAmount}</div>
     </div>

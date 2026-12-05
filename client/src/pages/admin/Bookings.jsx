@@ -11,6 +11,7 @@ import { QRCodeSVG } from "qrcode.react";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
 import useTicketCode from "../../hooks/useTicketCode";
+import { esc } from "../../utils/escapeHtml";
 
 const statusColors = {
   PAID:      "bg-green-100 text-green-700 border border-green-200",
@@ -83,25 +84,25 @@ const TicketModal = ({ booking, onClose }) => {
         </head>
         <body>
           <div class="ticket">
-            <div class="title">${booking.show?.movie?.title || "Movie"}</div>
-            <div class="subtitle">${booking.show?.showType || ""} · ${booking.show?.language || ""}</div>
+            <div class="title">${esc(booking.show?.movie?.title || "Movie")}</div>
+            <div class="subtitle">${esc(booking.show?.showType)} · ${esc(booking.show?.language)}</div>
             <div class="divider"></div>
-            <div class="row"><span class="label">User</span><span class="value">${booking.user?.name || ""} ${booking.user?.surname || ""}</span></div>
-            <div class="row"><span class="label">Theatre</span><span class="value">${booking.show?.theatre?.name || ""}</span></div>
-            <div class="row"><span class="label">Location</span><span class="value">${booking.show?.theatre?.location || ""}</span></div>
+            <div class="row"><span class="label">User</span><span class="value">${esc(booking.user?.name)} ${esc(booking.user?.surname)}</span></div>
+            <div class="row"><span class="label">Theatre</span><span class="value">${esc(booking.show?.theatre?.name)}</span></div>
+            <div class="row"><span class="label">Location</span><span class="value">${esc(booking.show?.theatre?.location)}</span></div>
             <div class="row"><span class="label">Show Time</span><span class="value">${formatIST(booking.show?.startTime)}</span></div>
-            <div class="row"><span class="label">Payment</span><span class="value">${booking.paymentType}</span></div>
+            <div class="row"><span class="label">Payment</span><span class="value">${esc(booking.paymentType)}</span></div>
             <div class="divider"></div>
             <div class="label" style="font-size:12px;margin-bottom:8px;">SEATS</div>
             <div class="seats">
-              ${(booking.seats || []).map(bs => `<span class="seat ${bs.seatType === "GOLDEN" ? "golden" : ""}">${bs.showSeat?.row}${bs.showSeat?.number}</span>`).join("")}
+              ${(booking.seats || []).map(bs => `<span class="seat ${bs.seatType === "GOLDEN" ? "golden" : ""}">${esc(bs.showSeat?.row)}${esc(bs.showSeat?.number)}</span>`).join("")}
             </div>
             <div class="divider"></div>
             <div class="total">₹${booking.totalAmount}</div>
             <div class="divider"></div>
             <div class="qr-wrap">
               ${qrSvg}
-              <div class="qr-code">${qrValue}</div>
+              <div class="qr-code">${esc(qrValue)}</div>
               <div class="footer">Booking #${booking.id} · Show this at the entrance</div>
             </div>
           </div>
