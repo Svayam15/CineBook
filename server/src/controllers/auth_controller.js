@@ -7,6 +7,7 @@ import { checkLoginBlock, recordFailedAttempt, resetLoginAttempts } from "../ser
 import { sendPasswordResetSuccessEmail } from "../services/email_service.js";
 import { OTP_TYPE } from "../utils/constants.js";
 import { timingSafeEqual } from "crypto";
+import { passwordVersion } from "../utils/passwordVersion.js";
 
 const JWT_SECRET = process.env.JWT_SECRET;
 const COOKIE_DOMAIN = process.env.COOKIE_DOMAIN || ".svayam.dev";
@@ -86,7 +87,7 @@ export const verifySignup = async (req, res) => {
     });
 
     const token = jwt.sign(
-      { userId: user.id, role: user.role },
+      { userId: user.id, role: user.role, pv: passwordVersion(user.password) },
       JWT_SECRET,
       { expiresIn: "1d" }
     );
@@ -182,7 +183,7 @@ export const verifyLogin = async (req, res) => {
     }
 
     const token = jwt.sign(
-      { userId: user.id, role: user.role },
+      { userId: user.id, role: user.role, pv: passwordVersion(user.password) },
       JWT_SECRET,
       { expiresIn: stayLoggedIn ? "30d" : "1d" }
     );
@@ -196,6 +197,7 @@ export const verifyLogin = async (req, res) => {
         name: user.name,
         phone: user.phone,
         role: user.role,
+        pv: passwordVersion(user.password),
       },
     });
   } catch (err) {
@@ -392,7 +394,7 @@ export const verifyAdminSignup = async (req, res) => {
     });
 
     const token = jwt.sign(
-      { userId: user.id, role: user.role },
+      { userId: user.id, role: user.role, pv: passwordVersion(user.password) },
       JWT_SECRET,
       { expiresIn: "1d" }
     );

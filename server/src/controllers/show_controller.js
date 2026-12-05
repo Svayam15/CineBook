@@ -544,8 +544,22 @@ export const getAdminShows = asyncHandler(async (req, res) => {
 });
 
 // 📡 SSE — real-time seat updates
+const MAX_SSE_PER_IP = 20;
+const sseCountByIp = new Map();
+
 export const seatUpdatesSSE = async (req, res) => {
   const showId = parseInt(req.params.id);
+  if (!Number.isInteger(showId)) {
+    return res.status(400).json({ message: "Invalid show id" });
+  }
+
+  // Limit how many live connections one IP can hold open
+  const ip = req.ip;
+  const current = sseCountByIp.get(ip) || 0;
+  if (current >= MAX_SSE_PER_IP) {
+    return res.status(429).json({ message: "Too many live connections" });
+  }
+  sseCountByIp.set(ip, current + 1);
 
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache");
@@ -564,5 +578,8 @@ export const seatUpdatesSSE = async (req, res) => {
   req.on("close", () => {
     clearInterval(heartbeat);
     removeConnection(showId, res);
+    const left = (sseCountByIp.get(ip) || 1) - 1;
+    if (left <= 0) sseCountByIp.delete(ip);
+    else sseCountByIp.set(ip, left);
   });
 };
