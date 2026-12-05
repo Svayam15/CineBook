@@ -2,12 +2,16 @@ import prisma from "../utils/prisma.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import logger from "../config/logger.js";
 
+// Text must be a non-empty string within a sensible length
+const isBadText = (value, max) =>
+  typeof value !== "string" || value.trim().length === 0 || value.length > max;
+
 // 🏛️ CREATE THEATRE (ADMIN)
 export const createTheatre = asyncHandler(async (req, res) => {
   const { name, location } = req.body;
 
-  if (!name || !location) {
-    const error = new Error("Name and location are required");
+  if (isBadText(name, 100) || isBadText(location, 150)) {
+    const error = new Error("Name (max 100) and location (max 150) must be valid text");
     error.statusCode = 400;
     throw error;
   }
@@ -28,7 +32,7 @@ if (locationLetters.length < 5) {
 
 
   const theatre = await prisma.theatre.create({
-    data: { name, location },
+    data: { name: name.trim(), location: location.trim() },
   });
 
   logger.info(`Theatre created: ${theatre.name}`);
@@ -73,6 +77,15 @@ export const updateTheatre = asyncHandler(async (req, res) => {
 
   if (!name && !location) {
     const error = new Error("At least one field (name or location) is required to update");
+    error.statusCode = 400;
+    throw error;
+  }
+
+    if (
+    (name !== undefined && isBadText(name, 100)) ||
+    (location !== undefined && isBadText(location, 150))
+  ) {
+    const error = new Error("Name (max 100) and location (max 150) must be valid text");
     error.statusCode = 400;
     throw error;
   }
@@ -194,6 +207,24 @@ export const deleteTheatre = asyncHandler(async (req, res) => {
 
   if (activePaidBooking) {
     const error = new Error("Cannot delete theatre with active paid bookings. Cancel all upcoming shows first.");
+    error.statusCode = 400;
+    throw error;
+  }
+
+    // 🚫 Keep payment and refund history: a theatre with any paid or cancelled
+  // bookings cannot be deleted, because deleting it would erase those records
+  const hasBookingHistory = await prisma.booking.findFirst({
+    where: {
+      show: { theatreId: parseInt(id) },
+      status: { in: ["PAID", "CANCELLED"] },
+    },
+    select: { id: true },
+  });
+
+  if (hasBookingHistory) {
+    const error = new Error(
+      "This theatre has booking history and cannot be deleted. Deleting it would erase payment and refund records."
+    );
     error.statusCode = 400;
     throw error;
   }
