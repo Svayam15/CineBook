@@ -42,6 +42,36 @@ const hasShowEnded = (show) => {
   return new Date() > endTime;
 };
 
+const SHOW_GAP_MINUTES = 30; // cleaning / break time between shows
+
+// Finds another active show in the same theatre that overlaps this time slot
+const findOverlappingShow = async ({ theatreId, startTime, durationMinutes, excludeShowId }) => {
+  const newStart = new Date(startTime).getTime();
+  const newEnd = newStart + (durationMinutes + SHOW_GAP_MINUTES) * 60 * 1000;
+
+  const nearby = await prisma.show.findMany({
+    where: {
+      theatreId,
+      isActive: true,
+      startTime: {
+        gte: new Date(newStart - 24 * 60 * 60 * 1000),
+        lte: new Date(newEnd + 24 * 60 * 60 * 1000),
+      },
+      ...(excludeShowId ? { id: { not: excludeShowId } } : {}),
+    },
+    include: { movie: { select: { title: true, duration: true } } },
+  });
+
+  return (
+    nearby.find((s) => {
+      const sStart = new Date(s.startTime).getTime();
+      const sEnd = sStart + ((s.movie?.duration || 120) + SHOW_GAP_MINUTES) * 60 * 1000;
+      return newStart < sEnd && sStart < newEnd;
+    }) || null
+  );
+};
+
+
 // 🎬 CREATE SHOW (ADMIN)
 export const createShow = async (req, res) => {
   try {
@@ -98,7 +128,7 @@ export const createShow = async (req, res) => {
     // ✅ Fetch movie and validate
     const movie = await prisma.movie.findUnique({
       where: { id: movieId },
-      select: { id: true, title: true, releaseDate: true, isDeleted: true, formats: true, languages: true },
+      select: { id: true, title: true, duration:true, releaseDate: true, isDeleted: true, formats: true, languages: true },
     });
 
     if (!movie) return res.status(404).json({ message: "Movie not found" });
@@ -125,29 +155,46 @@ export const createShow = async (req, res) => {
       });
     }
 
-    const show = await prisma.show.create({
-      data: {
-        movieId,
-        theatreId,
-        startTime: new Date(startTime),
-        totalSeats,
-        showType,
-        language,
-        regularPrice,
-        hasGoldenSeats: hasGoldenSeats || false,
-        goldenSeats: hasGoldenSeats ? goldenSeats : null,
-        goldenPrice: hasGoldenSeats ? goldenPrice : null,
-      },
+    // ✅ The theatre must be free at this time
+    const clash = await findOverlappingShow({
+      theatreId,
+      startTime,
+      durationMinutes: movie.duration,
     });
+    if (clash) {
+      return res.status(409).json({
+        message: `This theatre already has "${clash.movie.title}" at ${formatToIST(clash.startTime)}. Shows need a ${SHOW_GAP_MINUTES}-minute gap.`,
+      });
+    }
 
+    // ✅ Show and seats are created together or not at all
     const seats = generateSeats(totalSeats, hasGoldenSeats ? goldenSeats : 0);
-    await prisma.showSeat.createMany({
-      data: seats.map((seat) => ({
-        showId: show.id,
-        row: seat.row,
-        number: seat.number,
-        type: seat.type,
-      })),
+    const show = await prisma.$transaction(async (tx) => {
+      const created = await tx.show.create({
+        data: {
+          movieId,
+          theatreId,
+          startTime: new Date(startTime),
+          totalSeats,
+          showType,
+          language,
+          regularPrice,
+          hasGoldenSeats: hasGoldenSeats || false,
+          goldenSeats: hasGoldenSeats ? goldenSeats : null,
+          goldenPrice: hasGoldenSeats ? goldenPrice : null,
+        },
+      });
+
+      await tx.showSeat.createMany({
+        data: seats.map((seat) => ({
+          showId: created.id,
+          row: seat.row,
+          number: seat.number,
+          type: seat.type,
+        })),
+      });
+
+      return created;
     });
 
     res.status(201).json({
@@ -277,6 +324,19 @@ export const rescheduleShow = async (req, res) => {
     if (show.movie.releaseDate && new Date(startTime) < new Date(show.movie.releaseDate)) {
       return res.status(400).json({
         message: `Cannot reschedule before movie release date (${formatToIST(show.movie.releaseDate)})`,
+      });
+    }
+
+        // ✅ The theatre must be free at the new time (ignoring this show itself)
+    const clash = await findOverlappingShow({
+      theatreId: show.theatreId,
+      startTime,
+      durationMinutes: show.movie.duration,
+      excludeShowId: show.id,
+    });
+    if (clash) {
+      return res.status(409).json({
+        message: `This theatre already has "${clash.movie.title}" at ${formatToIST(clash.startTime)}. Shows need a ${SHOW_GAP_MINUTES}-minute gap.`,
       });
     }
 
