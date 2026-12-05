@@ -72,7 +72,8 @@ export const signup = async (req, res) => {
 // ✅ VERIFY SIGNUP OTP — create user
 export const verifySignup = async (req, res) => {
   try {
-    const { email, otp } = req.body;
+    const { otp } = req.body;
+    const email = req.body.email?.trim().toLowerCase();
 
     if (!email || !otp) {
       return res.status(400).json({ message: "Email and OTP are required" });
@@ -168,7 +169,8 @@ export const login = async (req, res) => {
 // ✅ VERIFY LOGIN OTP
 export const verifyLogin = async (req, res) => {
   try {
-    const { email, otp, stayLoggedIn } = req.body;
+    const { otp, stayLoggedIn } = req.body;
+    const email = req.body.email?.trim().toLowerCase();
 
     if (!email || !otp) {
       return res.status(400).json({ message: "Email and OTP are required" });
@@ -243,7 +245,8 @@ export const forgotPassword = async (req, res) => {
 // ✅ RESET PASSWORD
 export const resetPassword = async (req, res) => {
   try {
-    const { email, otp, newPassword } = req.body;
+    const { otp, newPassword } = req.body;
+    const email = req.body.email?.trim().toLowerCase();
 
     if (!email || !otp || !newPassword) {
       return res.status(400).json({ message: "Email, OTP and new password are required" });
@@ -379,7 +382,8 @@ export const adminSignup = async (req, res) => {
 // ✅ VERIFY ADMIN SIGNUP
 export const verifyAdminSignup = async (req, res) => {
   try {
-    const { email, otp } = req.body;
+        const { otp } = req.body;
+    const email = req.body.email?.trim().toLowerCase();
 
     if (!email || !otp) {
       return res.status(400).json({ message: "Email and OTP are required" });
