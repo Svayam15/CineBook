@@ -22,6 +22,15 @@ const escapeHtml = (value) => {
     .replace(/'/g, "&#39;");
 };
 
+// Resend returns { error } instead of throwing, so check it ourselves.
+// Throwing here lets each function's existing catch log the real failure.
+const sendMail = async (payload) => {
+  const { error } = await resend.emails.send(payload);
+  if (error) {
+    throw new Error(`${error.name || "ResendError"}: ${error.message}`);
+  }
+};
+
 // 🎟️ BOOKING CONFIRMED + PAYMENT SUCCESSFUL
 export const sendBookingConfirmationEmail = async ({ user, booking, show, seats }) => {
   try {
@@ -29,7 +38,7 @@ export const sendBookingConfirmationEmail = async ({ user, booking, show, seats 
       .map((s) => `Row ${escapeHtml(s.showSeat.row)} - Seat ${s.showSeat.number} (${escapeHtml(s.seatType)})`)
       .join("\n");
 
-    await resend.emails.send({
+    await sendMail({
       from: FROM_EMAIL,
       to: user.email,
       subject: `🎬 Booking Confirmed - ${show.movie.title}`,
@@ -62,7 +71,7 @@ export const sendBookingConfirmationEmail = async ({ user, booking, show, seats 
 export const sendShowCancelledEmail = async ({ user, booking, show, refundAmount }) => {
   try {
 
-    await resend.emails.send({
+    await sendMail({
       from: FROM_EMAIL,
       to: user.email,
       subject: `❌ Show Cancelled - ${show.movie.title}`,
@@ -136,7 +145,7 @@ export const sendBookingCancelledEmail = async ({
         ? `<p>You paid via <strong>CASH</strong>. Please visit the theatre to collect your refund of ₹${refundAmount}.</p>`
         : `<p>No refund applicable as per cancellation policy.</p>`;
 
-    await resend.emails.send({
+await sendMail({
       from: FROM_EMAIL,
       to: user.email,
       subject: `🔄 Booking Cancelled - ${show.movie.title}`,
@@ -167,7 +176,7 @@ export const sendBookingCancelledEmail = async ({
 // 🔑 PASSWORD RESET SUCCESSFUL
 export const sendPasswordResetSuccessEmail = async ({ user }) => {
   try {
-    await resend.emails.send({
+    await sendMail({
       from: FROM_EMAIL,
       to: user.email,
       subject: "🔑 Password Reset Successful - CineBook",
@@ -192,7 +201,7 @@ export const sendPasswordResetSuccessEmail = async ({ user }) => {
 // 📅 SHOW RESCHEDULED EMAIL
 export const sendShowRescheduledEmail = async ({ user, booking, show, oldStartTime }) => {
   try {
-    await resend.emails.send({
+await sendMail({
       from: process.env.FROM_EMAIL,
       to: user.email,
       subject: `Show Rescheduled — ${show.movie?.title}`,
