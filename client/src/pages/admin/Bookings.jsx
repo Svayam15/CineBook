@@ -11,7 +11,7 @@ import { QRCodeSVG } from "qrcode.react";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
 import useTicketCode from "../../hooks/useTicketCode";
-import { esc } from "../../utils/escapeHtml";
+import { esc } from "../../utils/escapeHtml.js";
 
 const statusColors = {
   PAID:      "bg-green-100 text-green-700 border border-green-200",

@@ -9,7 +9,7 @@ import Spinner from "../../components/common/Spinner";
 import { QRCodeSVG } from "qrcode.react";
 import html2canvas from "html2canvas";
 import useTicketCode from "../../hooks/useTicketCode";
-import { esc } from "../../utils/escapeHtml";
+import { esc } from "../../utils/escapeHtml.js";
 
 // ─── Generate professional ticket HTML ───────────────────────────────────────
 const generateTicketHTML = ({ booking, show, qrSvgString, forPDF = false }) => {
