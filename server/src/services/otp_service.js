@@ -46,7 +46,7 @@ const sendOTPEmail = async (email, otp, type) => {
     [OTP_TYPE.FORGOT_PASSWORD]: `Your password reset OTP is:`,
   };
 
-  await resend.emails.send({
+  const { error } = await resend.emails.send({
     from: FROM_EMAIL,
     to: email,
     subject: subjects[type],
@@ -60,6 +60,13 @@ const sendOTPEmail = async (email, otp, type) => {
       </div>
     `,
   });
+
+  if (error) {
+    logger.error(`Resend failed for ${email} (${type}): ${error.message}`);
+    const err = new Error("Could not send the OTP email. Please try again in a moment.");
+    err.statusCode = 502;
+    throw err;
+  }
 };
 
 // 🔥 CREATE AND SEND OTP
@@ -108,7 +115,7 @@ export const createAndSendOTP = async ({ email, type, userData = null }) => {
   const resendCount = existing ? existing.resendCount + 1 : 0;
 
   // ✅ Store hashed OTP — plain OTP never touches the DB
-  await prisma.oTP.create({
+  const created = await prisma.oTP.create({
     data: {
       email,
       otp: hashedOTP,
@@ -120,7 +127,13 @@ export const createAndSendOTP = async ({ email, type, userData = null }) => {
   });
 
   // Send plain OTP in email — only the user sees it
-  await sendOTPEmail(email, otp, type);
+  try {
+    await sendOTPEmail(email, otp, type);
+  } catch (err) {
+    // The email never went out, so don't leave an OTP that nobody can read
+    await prisma.oTP.delete({ where: { id: created.id } }).catch(() => {});
+    throw err;
+  }
 
   logger.info(`📧 OTP sent to ${email} for ${type}`);
 };
