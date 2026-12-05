@@ -45,7 +45,7 @@ const ForgotPassword = () => {
               <input
                 type="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => setEmail(e.target.value.replace(/\s/g, "").toLowerCase())}
                 placeholder="Enter your email"
                 required
                 className="w-full bg-gray-50 border border-gray-200 text-gray-900 rounded-xl px-4 py-3 outline-none focus:border-primary focus:ring-1 focus:ring-primary transition placeholder:text-gray-400 text-sm"

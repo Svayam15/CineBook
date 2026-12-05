@@ -22,7 +22,12 @@ const Login = () => {
     const { name, value, type, checked } = e.target;
     setFormData((prev) => ({
       ...prev,
-      [name]: type === "checkbox" ? checked : value,
+      [name]:
+        type === "checkbox"
+          ? checked
+          : name === "identifier"
+          ? value.replace(/\s/g, "").toLowerCase()
+          : value,
     }));
   };
 
